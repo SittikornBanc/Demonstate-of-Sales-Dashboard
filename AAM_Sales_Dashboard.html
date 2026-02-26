@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AAM Sales Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #0a0f1e;
+    --bg2:       #0d1426;
+    --panel:     #111827;
+    --panel2:    #162033;
+    --border:    #1e2d45;
+    --accent:    #00c8ff;
+    --accent2:   #0088cc;
+    --green:     #00e5a0;
+    --red:       #ff4757;
+    --gold:      #ffd32a;
+    --orange:    #ff9f43;
+    --purple:    #a55eea;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --glow:      0 0 20px rgba(0,200,255,0.15);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans Thai', sans-serif;
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, #0d1f3c 0%, #0a1628 50%, #0d1f3c 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 20px rgba(0,0,0,0.5);
+  }
+  .logo { display:flex; align-items:center; gap:12px; }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; box-shadow: 0 0 12px rgba(0,200,255,0.4);
+  }
+  .logo-text { line-height: 1.2; }
+  .logo-text .co { font-size:15px; font-weight:700; color:var(--text); letter-spacing:.5px; }
+  .logo-text .sub { font-size:10px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; }
+  header h1 { font-size:16px; font-weight:600; color:var(--accent); letter-spacing:1px; text-transform:uppercase; }
+  .header-right { display:flex; align-items:center; gap:16px; }
+  .live-badge {
+    background: rgba(0,229,160,0.15); border:1px solid var(--green);
+    color:var(--green); padding:3px 10px; border-radius:20px;
+    font-size:10px; font-weight:600; letter-spacing:1px;
+    display:flex; align-items:center; gap:5px;
+  }
+  .live-dot { width:6px; height:6px; background:var(--green); border-radius:50%; animation: blink 1.2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+  #clock { font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:600; color:var(--text); }
+  #date-th { font-size:10px; color:var(--muted); text-align:right; }
+
+  /* ── TICKER ── */
+  .ticker-wrap {
+    background: var(--bg2); border-bottom:1px solid var(--border);
+    padding: 6px 0; overflow:hidden; white-space:nowrap;
+  }
+  .ticker-inner { display:inline-block; animation: ticker 30s linear infinite; }
+  @keyframes ticker { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+  .ticker-item { display:inline-flex; align-items:center; gap:6px; margin-right:48px; font-size:11px; }
+  .ticker-item .lbl { color:var(--muted); }
+  .ticker-item .val { font-family:'IBM Plex Mono',monospace; font-weight:600; }
+  .up { color:var(--green); } .dn { color:var(--red); } .neu { color:var(--gold); }
+
+  /* ── GRID ── */
+  .main { padding: 20px 24px; display:grid; gap:16px; }
+  .row { display:grid; gap:16px; }
+  .r1 { grid-template-columns: repeat(4, 1fr); }
+  .r2 { grid-template-columns: 2fr 1fr 1fr; }
+  .r3 { grid-template-columns: 3fr 2fr; }
+  .r4 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* ── PANEL ── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    position:relative; overflow:hidden;
+    transition: border-color .2s;
+  }
+  .panel:hover { border-color: var(--accent2); }
+  .panel::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity:.4;
+  }
+  .panel-title {
+    font-size:10px; font-weight:600; color:var(--muted);
+    letter-spacing:1.5px; text-transform:uppercase; margin-bottom:12px;
+    display:flex; align-items:center; gap:6px;
+  }
+  .panel-title .dot {
+    width:6px; height:6px; border-radius:50%;
+    background: var(--accent);
+  }
+
+  /* ── KPI CARDS ── */
+  .kpi { text-align:left; }
+  .kpi .val {
+    font-family:'IBM Plex Mono',monospace;
+    font-size:32px; font-weight:700; line-height:1;
+    margin: 6px 0 4px;
+  }
+  .kpi .unit { font-size:12px; color:var(--muted); }
+  .kpi .badge {
+    display:inline-flex; align-items:center; gap:3px;
+    padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600;
+    margin-top:6px;
+  }
+  .badge.up { background:rgba(0,229,160,.12); color:var(--green); border:1px solid rgba(0,229,160,.2); }
+  .badge.dn { background:rgba(255,71,87,.12);  color:var(--red);   border:1px solid rgba(255,71,87,.2); }
+  .badge.neu{ background:rgba(255,211,42,.12); color:var(--gold);  border:1px solid rgba(255,211,42,.2); }
+
+  /* ── ACCENT BORDERS ── */
+  .accent-cyan  { border-top: 2px solid var(--accent) !important; }
+  .accent-green { border-top: 2px solid var(--green)  !important; }
+  .accent-red   { border-top: 2px solid var(--red)    !important; }
+  .accent-gold  { border-top: 2px solid var(--gold)   !important; }
+  .accent-purple{ border-top: 2px solid var(--purple) !important; }
+  .accent-orange{ border-top: 2px solid var(--orange) !important; }
+
+  /* ── CHART containers ── */
+  .chart-wrap { position:relative; }
+  .chart-wrap canvas { max-height:220px; }
+  .chart-wrap.tall canvas { max-height:280px; }
+
+  /* ── CUSTOMER TABLE ── */
+  .cust-table { width:100%; border-collapse:collapse; }
+  .cust-table th {
+    font-size:9px; color:var(--muted); letter-spacing:1px; text-transform:uppercase;
+    padding:6px 8px; border-bottom:1px solid var(--border); text-align:right;
+  }
+  .cust-table th:first-child { text-align:left; }
+  .cust-table td { padding:8px 8px; font-size:12px; text-align:right; border-bottom:1px solid rgba(30,45,69,.5); }
+  .cust-table td:first-child { text-align:left; font-weight:500; }
+  .cust-table tr:hover td { background: rgba(0,200,255,.03); }
+  .cust-table .bar-cell { min-width:80px; }
+  .mini-bar { height:4px; border-radius:2px; background:var(--border); position:relative; }
+  .mini-bar-fill { height:100%; border-radius:2px; }
+
+  /* ── DONUT LEGEND ── */
+  .donut-wrap { display:flex; align-items:center; gap:20px; }
+  .donut-chart { flex-shrink:0; }
+  .donut-legend { flex:1; display:flex; flex-direction:column; gap:8px; }
+  .legend-item { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .legend-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .legend-name { font-size:11px; flex:1; color:var(--text); }
+  .legend-val { font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted); }
+  .legend-pct { font-family:'IBM Plex Mono',monospace; font-size:11px; font-weight:600; }
+
+  /* ── REGION BARS ── */
+  .region-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .region-label { width:110px; font-size:11px; color:var(--text); flex-shrink:0; }
+  .region-bar-bg { flex:1; height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+  .region-bar-fill { height:100%; border-radius:3px; transition:width 1s ease; }
+  .region-val { width:60px; text-align:right; font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted); }
+  .region-chg { width:52px; text-align:right; font-family:'IBM Plex Mono',monospace; font-size:10px; }
+
+  /* ── SEGMENT PILLS ── */
+  .seg-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px; }
+  .seg-item {
+    background:var(--panel2); border:1px solid var(--border);
+    border-radius:8px; padding:10px 12px;
+  }
+  .seg-item .s-label { font-size:10px; color:var(--muted); margin-bottom:4px; }
+  .seg-item .s-val { font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:700; }
+  .seg-item .s-sub { font-size:10px; color:var(--muted); margin-top:2px; }
+
+  /* ── TREND SPARKLINE ── */
+  .spark-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+
+  /* ── YOY TABLE ── */
+  .yoy-grid { display:grid; grid-template-columns: repeat(4,1fr); gap:8px; margin-top:4px; }
+  .yoy-cell {
+    background:var(--panel2); border:1px solid var(--border);
+    border-radius:8px; padding:10px; text-align:center;
+  }
+  .yoy-cell .y-year { font-size:10px; color:var(--muted); margin-bottom:4px; }
+  .yoy-cell .y-val  { font-family:'IBM Plex Mono',monospace; font-size:16px; font-weight:700; }
+  .yoy-cell .y-chg  { font-size:10px; margin-top:3px; }
+
+  footer {
+    text-align:center; padding:12px; color:var(--muted);
+    font-size:10px; border-top:1px solid var(--border); margin-top:8px;
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🪞</div>
+    <div class="logo-text">
+      <div class="co">AMPAS AUTO MIRROR</div>
+      <div class="sub">CO., LTD. — SALES INFORMATION SYSTEM</div>
+    </div>
+  </div>
+  <h1>รายงานยอดขาย — SALES DASHBOARD</h1>
+  <div class="header-right">
+    <div>
+      <div id="clock">00:00:00</div>
+      <div id="date-th"></div>
+    </div>
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+  </div>
+</header>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker-inner" id="ticker"></div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- ROW 1: KPI CARDS -->
+  <div class="row r1">
+    <div class="panel kpi accent-cyan">
+      <div class="panel-title"><div class="dot"></div>TOTAL SALES 2025</div>
+      <div class="val" style="color:var(--accent)">20.25M</div>
+      <div class="unit">ชิ้น (Pieces)</div>
+      <div class="badge dn">▼ 0.74% vs 2024</div>
+    </div>
+    <div class="panel kpi accent-gold">
+      <div class="panel-title"><div class="dot" style="background:var(--gold)"></div>FORECAST 2026</div>
+      <div class="val" style="color:var(--gold)">20.77M</div>
+      <div class="unit">ชิ้น (Pieces)</div>
+      <div class="badge up">▲ 2.58% vs 2025</div>
+    </div>
+    <div class="panel kpi accent-green">
+      <div class="panel-title"><div class="dot" style="background:var(--green)"></div>Q1 2026 ACTUAL</div>
+      <div class="val" style="color:var(--green)">4.21M</div>
+      <div class="unit">ชิ้น (Jan–Mar 2026)</div>
+      <div class="badge neu">● Jan+Feb+Mar recorded</div>
+    </div>
+    <div class="panel kpi accent-purple">
+      <div class="panel-title"><div class="dot" style="background:var(--purple)"></div>TOP CUSTOMER 2025</div>
+      <div class="val" style="color:var(--purple)">FICOSA</div>
+      <div class="unit">6.19M pcs — 30.6% share</div>
+      <div class="badge dn">▼ 2.4% vs 2024</div>
+    </div>
+  </div>
+
+  <!-- ROW 2: Monthly Trend + Segment + Region Summary -->
+  <div class="row r2">
+
+    <!-- Monthly Volume Trend -->
+    <div class="panel accent-cyan">
+      <div class="panel-title"><div class="dot"></div>MONTHLY SALES VOLUME — 2023 / 2024 / 2025 (Pieces)</div>
+      <div class="chart-wrap tall">
+        <canvas id="monthlyChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Segment Breakdown -->
+    <div class="panel accent-orange">
+      <div class="panel-title"><div class="dot" style="background:var(--orange)"></div>SEGMENT MIX 2025</div>
+      <div class="chart-wrap">
+        <canvas id="segChart" style="max-height:160px"></canvas>
+      </div>
+      <div class="seg-grid" style="margin-top:12px">
+        <div class="seg-item">
+          <div class="s-label">EXPORT</div>
+          <div class="s-val" style="color:var(--accent)">82.2%</div>
+          <div class="s-sub">18.14M pcs</div>
+        </div>
+        <div class="seg-item">
+          <div class="s-label">DOMESTIC</div>
+          <div class="s-val" style="color:var(--orange)">17.8%</div>
+          <div class="s-sub">3.49M pcs</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Automotive vs Non-Auto -->
+    <div class="panel accent-purple">
+      <div class="panel-title"><div class="dot" style="background:var(--purple)"></div>AUTOMOTIVE MIX</div>
+      <div class="chart-wrap">
+        <canvas id="autoChart" style="max-height:160px"></canvas>
+      </div>
+      <div class="seg-grid" style="margin-top:12px">
+        <div class="seg-item">
+          <div class="s-label">AUTOMOTIVE</div>
+          <div class="s-val" style="color:var(--purple)">93.7%</div>
+          <div class="s-sub">26.06M (2025)</div>
+        </div>
+        <div class="seg-item">
+          <div class="s-label">NON-AUTO</div>
+          <div class="s-val" style="color:var(--gold)">6.3%</div>
+          <div class="s-sub">1.75M (2025)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 3: Customer Table + YoY Trend -->
+  <div class="row r3">
+
+    <!-- Customer Breakdown Table -->
+    <div class="panel accent-green">
+      <div class="panel-title"><div class="dot" style="background:var(--green)"></div>CUSTOMER PERFORMANCE — 2023 / 2024 / 2025 / FORECAST 2026</div>
+      <table class="cust-table">
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>2023</th>
+            <th>2024</th>
+            <th>2025</th>
+            <th>Growth '25</th>
+            <th>Fcst 2026</th>
+            <th>Growth '26</th>
+            <th class="bar-cell">Share 2025</th>
+          </tr>
+        </thead>
+        <tbody id="custTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- YoY Annual Trend -->
+    <div class="panel accent-gold">
+      <div class="panel-title"><div class="dot" style="background:var(--gold)"></div>ANNUAL VOLUME TREND (2019–2026)</div>
+      <div class="chart-wrap tall">
+        <canvas id="annualChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 4: Region + Non-Auto + Calotte -->
+  <div class="row r4">
+
+    <!-- Regional Sales -->
+    <div class="panel accent-cyan">
+      <div class="panel-title"><div class="dot"></div>EXPORT BY REGION — 2024 vs 2025</div>
+      <div style="margin-top:4px">
+        <!-- USA -->
+        <div class="region-row">
+          <div class="region-label">🇺🇸 USA</div>
+          <div class="region-bar-bg"><div class="region-bar-fill" style="width:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></div></div>
+          <div class="region-val">5,783K</div>
+          <div class="region-chg up">▲ 7.9%</div>
+        </div>
+        <!-- Europe -->
+        <div class="region-row">
+          <div class="region-label">🇪🇺 Europe</div>
+          <div class="region-bar-bg"><div class="region-bar-fill" style="width:68%;background:linear-gradient(90deg,var(--purple),#7b5ea7)"></div></div>
+          <div class="region-val">3,670K</div>
+          <div class="region-chg dn">▼ 11.5%</div>
+        </div>
+        <!-- Asia -->
+        <div class="region-row">
+          <div class="region-label">🌏 Asia</div>
+          <div class="region-bar-bg"><div class="region-bar-fill" style="width:84%;background:linear-gradient(90deg,var(--green),#00a87a)"></div></div>
+          <div class="region-val">4,860K</div>
+          <div class="region-chg up">▲ N/A</div>
+        </div>
+        <!-- Latin America -->
+        <div class="region-row">
+          <div class="region-label">🌎 Latin Am.</div>
+          <div class="region-bar-bg"><div class="region-bar-fill" style="width:49%;background:linear-gradient(90deg,var(--gold),#e6b800)"></div></div>
+          <div class="region-val">2,852K</div>
+          <div class="region-chg neu">● N/A</div>
+        </div>
+        <!-- Africa -->
+        <div class="region-row">
+          <div class="region-label">🌍 Africa</div>
+          <div class="region-bar-bg"><div class="region-bar-fill" style="width:6%;background:var(--orange)"></div></div>
+          <div class="region-val">364K</div>
+          <div class="region-chg neu">● N/A</div>
+        </div>
+        <!-- Domestic -->
+        <div class="region-row">
+          <div class="region-label">🇹🇭 Domestic</div>
+          <div class="region-bar-bg"><div class="region-bar-fill" style="width:57%;background:linear-gradient(90deg,var(--orange),#e67e22)"></div></div>
+          <div class="region-val">3,297K</div>
+          <div class="region-chg dn">▼ 19.7%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Non-Automotive Growth -->
+    <div class="panel accent-gold">
+      <div class="panel-title"><div class="dot" style="background:var(--gold)"></div>NON-AUTOMOTIVE GROWTH (CANON + MARUJOU)</div>
+      <div class="chart-wrap">
+        <canvas id="nonAutoChart" style="max-height:180px"></canvas>
+      </div>
+      <div class="yoy-grid" style="margin-top:10px">
+        <div class="yoy-cell">
+          <div class="y-year">2022</div>
+          <div class="y-val" style="color:var(--muted)">—</div>
+          <div class="y-chg" style="color:var(--muted)">Base</div>
+        </div>
+        <div class="yoy-cell">
+          <div class="y-year">2023</div>
+          <div class="y-val" style="color:var(--text)">610K</div>
+          <div class="y-chg" style="color:var(--muted)">Base yr</div>
+        </div>
+        <div class="yoy-cell">
+          <div class="y-year">2024</div>
+          <div class="y-val" style="color:var(--gold)">914K</div>
+          <div class="y-chg up">▲ 49.9%</div>
+        </div>
+        <div class="yoy-cell">
+          <div class="y-year">2025</div>
+          <div class="y-val" style="color:var(--green)">1,754K</div>
+          <div class="y-chg up">▲ 91.8%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Calotte Sales -->
+    <div class="panel accent-orange">
+      <div class="panel-title"><div class="dot" style="background:var(--orange)"></div>CALOTTE SALES — 2025 vs 2026</div>
+      <div class="chart-wrap">
+        <canvas id="caloChart" style="max-height:180px"></canvas>
+      </div>
+      <div class="yoy-grid" style="margin-top:10px; grid-template-columns:1fr 1fr">
+        <div class="yoy-cell">
+          <div class="y-year">TOTAL 2025</div>
+          <div class="y-val" style="color:var(--orange)">132,300</div>
+          <div class="y-chg" style="color:var(--muted)">pcs</div>
+        </div>
+        <div class="yoy-cell">
+          <div class="y-year">TOTAL 2026</div>
+          <div class="y-val" style="color:var(--green)">168,160</div>
+          <div class="y-chg up">▲ 27.1%</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  AMPAS AUTO MIRROR CO., LTD. &nbsp;|&nbsp; Sales Information System &nbsp;|&nbsp; ข้อมูลอ้างอิงจาก Sales_Figure_2026.xlsx &nbsp;|&nbsp; <span id="footer-date"></span>
+</footer>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+const monthly2023 = [1638340,1854645,2093734,1393313,1968925,1647952,1588741,2364256,1886330,1714762,1868777,2041385];
+const monthly2024 = [1932906,1962309,1748388,1834718,1854989,1652014,1849107,1660111,1558785,1433162,1314150,1602318];
+const monthly2025 = [1424880,1501893,1918675,1346078,2082627,1844671,1825808,1635533,1723922,1820413,1545020,1583220];
+
+const customers = [
+  { name:'FICOSA',           c2023:7252080, c2024:6349230, c2025:6194360, g25:-0.0244, f2026:6555291, g26:0.0583, color:'#00c8ff' },
+  { name:'MURAKAMI GROUP',   c2023:4921080, c2024:5482122, c2025:5376983, g25:-0.0192, f2026:5076983, g26:-0.0558, color:'#a55eea' },
+  { name:'MUTH GROUP',       c2023:3401070, c2024:3677013, c2025:3456762, g25:-0.0599, f2026:3574981, g26:0.0342, color:'#ffd32a' },
+  { name:'DOMESTIC',         c2023:3919826, c2024:3296812, c2025:3486181, g25:0.0574,  f2026:3611514, g26:0.0360, color:'#ff9f43' },
+  { name:'SL GROUP',         c2023:1102891, c2024:1078026, c2025:1429994, g25:0.3265,  f2026:1475661, g26:0.0319, color:'#00e5a0' },
+  { name:'MAGNA GROUP',      c2023:634510,  c2024:363200,  c2025:225700,  g25:-0.3786, f2026:265122,  g26:0.1747, color:'#ff4757' },
+  { name:'OTHER EXPORT',     c2023:200280,  c2024:156554,  c2025:82760,   g25:-0.4714, f2026:215307,  g26:1.6016, color:'#778ca3' },
+];
+const totalShare = 20252740;
+
+// ── CLOCK ────────────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    String(now.getHours()).padStart(2,'0')+':'+
+    String(now.getMinutes()).padStart(2,'0')+':'+
+    String(now.getSeconds()).padStart(2,'0');
+  const days = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+  const months_th = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  document.getElementById('date-th').textContent =
+    `วัน${days[now.getDay()]}ที่ ${now.getDate()} ${months_th[now.getMonth()]} ${now.getFullYear()+543}`;
+  document.getElementById('footer-date').textContent =
+    `อัปเดต ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} น.`;
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ── TICKER ────────────────────────────────────────────────────────────────────
+const tickerData = [
+  { lbl:'Total 2025', val:'20,252,740 pcs', cls:'neu' },
+  { lbl:'vs 2024', val:'▼ 0.74%', cls:'dn' },
+  { lbl:'Forecast 2026', val:'20,774,859 pcs', cls:'up' },
+  { lbl:'vs 2025 Fcst', val:'▲ 2.58%', cls:'up' },
+  { lbl:'Q1 2026', val:'4,213,500 pcs', cls:'up' },
+  { lbl:'FICOSA 2025', val:'6,194,360 pcs', cls:'dn' },
+  { lbl:'MUTH 2025', val:'3,456,762 pcs', cls:'dn' },
+  { lbl:'SL GROUP', val:'▲ 32.6%', cls:'up' },
+  { lbl:'Non-Auto 2025', val:'1,753,810 pcs', cls:'up' },
+  { lbl:'Non-Auto Growth', val:'▲ 91.8%', cls:'up' },
+  { lbl:'USA Export 2025', val:'5,782,633 pcs', cls:'up' },
+  { lbl:'Calotte 2025', val:'132,300 pcs', cls:'neu' },
+  { lbl:'Calotte 2026 Fcst', val:'168,160 pcs', cls:'up' },
+  { lbl:'Export Share', val:'82.2%', cls:'neu' },
+  { lbl:'Domestic', val:'3,486,181 pcs', cls:'up' },
+];
+const tHTML = tickerData.map(t =>
+  `<span class="ticker-item"><span class="lbl">${t.lbl}</span><span class="val ${t.cls}">${t.val}</span></span>`
+).join('');
+document.getElementById('ticker').innerHTML = tHTML + tHTML;
+
+// ── CUSTOMER TABLE ─────────────────────────────────────────────────────────
+const tbody = document.getElementById('custTableBody');
+const maxVol = Math.max(...customers.map(c=>c.c2025));
+customers.forEach(c => {
+  const pct = (c.c2025/totalShare*100).toFixed(1);
+  const barW = Math.round(c.c2025/maxVol*100);
+  const g25cls = c.g25>=0?'up':'dn', g26cls = c.g26>=0?'up':'dn';
+  const g25txt = (c.g25>=0?'▲':'▼')+Math.abs(c.g25*100).toFixed(1)+'%';
+  const g26txt = (c.g26>=0?'▲':'▼')+Math.abs(c.g26*100).toFixed(1)+'%';
+  tbody.innerHTML += `<tr>
+    <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${c.color};margin-right:6px"></span>${c.name}</td>
+    <td>${(c.c2023/1e6).toFixed(2)}M</td>
+    <td>${(c.c2024/1e6).toFixed(2)}M</td>
+    <td style="color:${c.color};font-weight:600">${(c.c2025/1e6).toFixed(2)}M</td>
+    <td class="${g25cls}" style="font-family:'IBM Plex Mono',monospace;font-size:11px">${g25txt}</td>
+    <td>${(c.f2026/1e6).toFixed(2)}M</td>
+    <td class="${g26cls}" style="font-family:'IBM Plex Mono',monospace;font-size:11px">${g26txt}</td>
+    <td class="bar-cell">
+      <div class="mini-bar"><div class="mini-bar-fill" style="width:${barW}%;background:${c.color}"></div></div>
+      <div style="font-size:10px;color:var(--muted);text-align:right;margin-top:2px">${pct}%</div>
+    </td>
+  </tr>`;
+});
+
+// ── CHART DEFAULTS ────────────────────────────────────────────────────────
+Chart.defaults.color = '#64748b';
+Chart.defaults.font.family = "'IBM Plex Sans Thai', sans-serif";
+Chart.defaults.font.size = 11;
+
+// ── MONTHLY CHART ─────────────────────────────────────────────────────────
+new Chart(document.getElementById('monthlyChart'), {
+  type:'bar',
+  data: {
+    labels: months,
+    datasets: [
+      { label:'2023', data:monthly2023, backgroundColor:'rgba(165,94,234,0.35)', borderColor:'#a55eea', borderWidth:1.5, borderRadius:3 },
+      { label:'2024', data:monthly2024, backgroundColor:'rgba(0,200,255,0.25)',   borderColor:'#00c8ff', borderWidth:1.5, borderRadius:3 },
+      { label:'2025', data:monthly2025, backgroundColor:'rgba(0,229,160,0.35)',   borderColor:'#00e5a0', borderWidth:2,   borderRadius:3,
+        type:'bar' },
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{ labels:{ color:'#94a3b8', boxWidth:10, padding:16 } }, tooltip:{ callbacks:{
+      label: ctx => `${ctx.dataset.label}: ${ctx.raw.toLocaleString()} pcs`
+    }}},
+    scales:{
+      x:{ grid:{ color:'rgba(30,45,69,.6)' }, ticks:{color:'#64748b'} },
+      y:{ grid:{ color:'rgba(30,45,69,.6)' }, ticks:{ color:'#64748b', callback:v=>(v/1e6).toFixed(1)+'M' } }
+    }
+  }
+});
+
+// ── SEGMENT DONUT ──────────────────────────────────────────────────────────
+new Chart(document.getElementById('segChart'), {
+  type:'doughnut',
+  data:{
+    labels:['Export','Domestic'],
+    datasets:[{ data:[18142425,3486181], backgroundColor:['#00c8ff','#ff9f43'],
+      borderColor:'#111827', borderWidth:3, hoverOffset:8 }]
+  },
+  options:{
+    cutout:'65%', responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{ display:false }, tooltip:{ callbacks:{
+      label: ctx => `${ctx.label}: ${(ctx.raw/1e6).toFixed(2)}M pcs`
+    }}}
+  }
+});
+
+// ── AUTO DONUT ────────────────────────────────────────────────────────────
+new Chart(document.getElementById('autoChart'), {
+  type:'doughnut',
+  data:{
+    labels:['Automotive','Non-Automotive'],
+    datasets:[{ data:[26055628,1753810], backgroundColor:['#a55eea','#ffd32a'],
+      borderColor:'#111827', borderWidth:3, hoverOffset:8 }]
+  },
+  options:{
+    cutout:'65%', responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{ display:false }, tooltip:{ callbacks:{
+      label: ctx => `${ctx.label}: ${(ctx.raw/1e6).toFixed(2)}M pcs`
+    }}}
+  }
+});
+
+// ── ANNUAL TREND ──────────────────────────────────────────────────────────
+new Chart(document.getElementById('annualChart'), {
+  type:'line',
+  data:{
+    labels:['2019','2020','2021','2022','2023','2024','2025','2026F'],
+    datasets:[{
+      label:'Annual Volume',
+      data:[15981597,13271730,16211275,16948043,22061160,20402957,20252740,20774859],
+      borderColor:'#00c8ff', backgroundColor:'rgba(0,200,255,0.08)',
+      borderWidth:2.5, pointBackgroundColor:'#00c8ff', pointRadius:5,
+      pointHoverRadius:8, fill:true, tension:.35
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{display:false}, tooltip:{ callbacks:{
+      label: ctx => `${(ctx.raw/1e6).toFixed(2)}M pcs`
+    }}},
+    scales:{
+      x:{ grid:{ color:'rgba(30,45,69,.6)' }, ticks:{color:'#64748b'} },
+      y:{ grid:{ color:'rgba(30,45,69,.6)' }, ticks:{ color:'#64748b', callback:v=>(v/1e6).toFixed(1)+'M' } }
+    }
+  }
+});
+
+// ── NON-AUTO CHART ────────────────────────────────────────────────────────
+new Chart(document.getElementById('nonAutoChart'), {
+  type:'bar',
+  data:{
+    labels:['2023','2024','2025'],
+    datasets:[
+      { label:'CANON',   data:[177600,482417,1213810], backgroundColor:'rgba(0,200,255,0.6)',   borderColor:'#00c8ff', borderWidth:1.5, borderRadius:4 },
+      { label:'MARUJOU', data:[432000,432000,540000],  backgroundColor:'rgba(255,211,42,0.6)',  borderColor:'#ffd32a', borderWidth:1.5, borderRadius:4 },
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{ labels:{ color:'#94a3b8', boxWidth:8, padding:12 } }, tooltip:{ callbacks:{
+      label: ctx => `${ctx.dataset.label}: ${ctx.raw.toLocaleString()} pcs`
+    }}},
+    scales:{
+      x:{ grid:{ color:'rgba(30,45,69,.6)' }, ticks:{color:'#64748b'}, stacked:false },
+      y:{ grid:{ color:'rgba(30,45,69,.6)' }, ticks:{ color:'#64748b', callback:v=>(v/1000).toFixed(0)+'K' } }
+    }
+  }
+});
+
+// ── CALOTTE CHART ─────────────────────────────────────────────────────────
+new Chart(document.getElementById('caloChart'), {
+  type:'bar',
+  data:{
+    labels: months,
+    datasets:[
+      { label:'2025', data:[0,0,0,0,0,29280,7580,14720,320,26700,28800,24900],
+        backgroundColor:'rgba(255,159,67,0.5)', borderColor:'#ff9f43', borderWidth:1.5, borderRadius:3 },
+      { label:'2026', data:[19200,19200,33760,19200,19200,19200,19200,19200,0,0,0,0],
+        backgroundColor:'rgba(0,229,160,0.5)',  borderColor:'#00e5a0', borderWidth:1.5, borderRadius:3 },
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{ labels:{ color:'#94a3b8', boxWidth:8, padding:12 } }, tooltip:{ callbacks:{
+      label: ctx => `${ctx.dataset.label}: ${ctx.raw.toLocaleString()} pcs`
+    }}},
+    scales:{
+      x:{ grid:{ color:'rgba(30,45,69,.6)' }, ticks:{color:'#64748b', font:{size:9}} },
+      y:{ grid:{ color:'rgba(30,45,69,.6)' }, ticks:{ color:'#64748b', callback:v=>v.toLocaleString() } }
+    }
+  }
+});
+</script>
+</body>
+</html>
